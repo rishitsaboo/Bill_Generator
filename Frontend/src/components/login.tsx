@@ -1,154 +1,142 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import { Loader2 } from "lucide-react";
 import { loginUser } from "../api/authApi";
+import Input from "./ui/Input";
 
 interface LoginForm {
   email: string;
   password: string;
 }
 
-const Login: React.FC = () => {
-  const navigate = useNavigate();
-  const [formData, setFormData] = useState<LoginForm>({
-    email: "",
-    password: "",
-  });
+type FieldErrors = Partial<Record<keyof LoginForm, string>>;
 
-  const [error, setError] = useState<string>("");
-  const [visible, setVisible] = useState(true);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export default function Login() {
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState<LoginForm>({ email: "", password: "" });
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showDemo, setShowDemo] = useState<boolean>(true);
+
+  const validate = (): FieldErrors => {
+    const errors: FieldErrors = {};
+    if (!formData.email.trim()) errors.email = "Email is required";
+    else if (!EMAIL_RE.test(formData.email.trim()))
+      errors.email = "Enter a valid email address";
+    if (!formData.password) errors.password = "Password is required";
+    return errors;
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-    if (error) setError("");
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
+    if (formError) setFormError("");
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-
-    if (!formData.email || !formData.password) {
-      setError("All fields are required");
-      return;
-    }
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
     try {
       setIsSubmitting(true);
       const data = await loginUser(formData);
-
       if (!data?.token) {
         throw new Error(data?.message || "Login failed");
       }
-
       localStorage.setItem("auth_token", data.token);
-      setError("");
       toast.success("Login successful");
       navigate("/dashboard");
     } catch (err: any) {
-      setError(err.message || "Login failed");
-      toast.error("Login failed");
+      const msg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        "Login failed";
+      setFormError(msg);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setVisible(false);
-      setTimeout(() => {
-        setShowDemo(false);
-      }, 500);
-    }, 5000); // auto-hide after 5 seconds
-
-    return () => clearTimeout(timer);
-  }, []);
-
   return (
-    <>
-      {showDemo && (
-        <div className={`fixed top-5 right-5 bg-white shadow-lg border p-4 rounded w-72 z-50 transition-all duration-500 rounded-xl ${
-      visible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-5"}`}>
-          <h3 className="font-semibold mb-2">Demo Login</h3>
-          <p className="text-sm mb-4">Use the following credentials to log in:</p>
-          <p className="text-sm mb-1">
-            <strong>Email:</strong> admin123@gmailcom
-          </p>
-          <p className="text-sm mb-1">
-            <strong>Password:</strong> admin123
-          </p>
-          <button
-      type="button"
-      onClick={() => {
-        // setFormData({
-        //   email: "admin123@gmailcom",
-        //   password: "admin123",
-        // });
+    <div>
+      <h1 className="font-serif text-3xl text-stone-900">Welcome back</h1>
+      <p className="mt-2 text-sm leading-relaxed text-stone-600">
+        Sign in to manage bills, products, and orders.
+      </p>
 
-       
-        navigate("/dashboard");
-      }}
-      className="bg-blue-500 text-white px-3 py-1 rounded mt-2"
-    >
-      Use Demo
-    </button>
-        </div>
-      )}
-      <div className="flex items-center justify-center min-h-screen px-4">
-        <form
-          className="flex flex-col gap-5 items-center w-full max-w-md pt-55"
-          onSubmit={handleSubmit}
+      {formError && (
+        <p
+          role="alert"
+          className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
         >
-          {error && (
-            <p className="text-red-600 text-sm font-semibold">{error}</p>
-          )}
+          {formError}
+        </p>
+      )}
 
-          <input
-            type="email"
-            name="email"
-            placeholder="Email"
-            value={formData.email}
-            onChange={handleChange}
-            className="border-4 border-yellow-800 rounded-3xl p-4 w-64 sm:w-80 md:w-96 text-yellow-900 placeholder:font-normal font-bold
-          placeholder-gray-500 placeholder:font-serif placeholder:text-lg 
-          focus:outline-none focus:ring-2 focus:ring-yellow-900"
-          />
+      <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-5">
+        <Input
+          label="Email"
+          name="email"
+          type="email"
+          value={formData.email}
+          onChange={handleChange}
+          error={fieldErrors.email}
+          placeholder="you@example.com"
+          autoComplete="email"
+          required
+        />
+        <Input
+          label="Password"
+          name="password"
+          type="password"
+          value={formData.password}
+          onChange={handleChange}
+          error={fieldErrors.password}
+          autoComplete="current-password"
+          required
+        />
 
-          <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            value={formData.password}
-            onChange={handleChange}
-            className="border-4 border-yellow-800 rounded-3xl p-4 w-64 sm:w-80 md:w-96 text-yellow-900 placeholder:font-normal font-bold
-          placeholder-gray-500 placeholder:font-serif placeholder:text-lg
-          focus:outline-none focus:ring-2 focus:ring-yellow-900 "
-          />
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-yellow-900 px-6 py-3.5 text-base font-semibold text-white shadow-sm transition duration-200 hover:bg-yellow-800 active:translate-y-px active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {isSubmitting && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+          {isSubmitting ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-32 sm:w-40 py-3 sm:py-4
-          font-serif font-bold text-lg sm:text-xl
-          bg-yellow-900 text-white rounded-2xl
-          shadow-md hover:bg-yellow-800 transition duration-300 disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? "Logging in..." : "Login"}
-          </button>
-          <Link to="/register">
-            <h2 className=" text-yellow-800 font-serif text-xl font-bold cursor-pointer hover:underline">
-              Create Account
-            </h2>
-          </Link>
-        </form>
+      <p className="mt-6 text-sm text-stone-600">
+        Don&apos;t have an account?{" "}
+        <Link to="/register" className="font-semibold text-yellow-900 hover:underline">
+          Create one
+        </Link>
+      </p>
+
+      <div className="mt-8 rounded-xl border border-stone-200 bg-white/70 px-4 py-3">
+        <p className="text-xs font-semibold text-stone-700">Demo login</p>
+        <p className="mt-1 text-xs leading-relaxed text-stone-500">
+          Email: admin123@gmailcom · Password: admin123
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setFormData({ email: "admin123@gmailcom", password: "admin123" });
+            setFieldErrors({});
+            setFormError("");
+          }}
+          className="mt-2 text-xs font-semibold text-yellow-900 hover:underline"
+        >
+          Fill demo credentials
+        </button>
       </div>
-    </>
+    </div>
   );
-};
-
-export default Login;
+}
